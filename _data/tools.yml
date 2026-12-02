@@ -1,8 +1,14 @@
 - title: 人事室 AI 客服「離線版」
   url: ./web-LLM/
   icon: fa-regular fa-comment-dots
-  color_theme: indigo
+  color_theme: orange
   description: 基於 WebGPU 技術，建議使用桌機/筆電的Chrome瀏覽器。
+
+- title: 數位部資通安全署
+  url: https://moda.gov.tw/ACS/press/report/670
+  icon: fa-regular fa-comment-dots
+  color_theme: blue
+  badge: "資安月報"
 
 - title: 圖表即時編輯器
   url: ./diagram/
@@ -14,7 +20,7 @@
 - title: 心智圖即時編輯器
   url: ./mindmap/
   icon: fa-code-branch
-  color_theme: indigo
+  color_theme: blue
   badge: "個人、團隊協作。腦力激盪、激發創意、梳理邏輯、視覺化摘要。支援代理式 AI。"
   description: 下載您的HTML心智圖，豐富您的會議簡報！使用簡單的 Markdown 語法，即可使用動態心智圖 Mindmap 技術。
 
