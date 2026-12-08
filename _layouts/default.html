@@ -30,7 +30,19 @@
     <script src="{{ '/assets/js/app.js' | relative_url }}"></script>
     <script>
         if ('serviceWorker' in navigator) {
+            const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
             window.addEventListener('load', () => {
+                if (isLocalhost) {
+                    navigator.serviceWorker.getRegistrations().then((regs) => {
+                        regs.forEach((reg) => reg.unregister());
+                    }).catch(() => {});
+                    if ('caches' in window) {
+                        caches.keys().then((keys) => {
+                            keys.filter((k) => k.startsWith('vghtpe-hr-tools-')).forEach((k) => caches.delete(k));
+                        }).catch(() => {});
+                    }
+                    return;
+                }
                 navigator.serviceWorker.register("{{ '/sw.js' | relative_url }}").catch(() => {});
             });
         }

@@ -53,7 +53,7 @@ $RECYCLE.BIN/
 # 專案自訂忽略檔案
 # =========================
 project_structure.txt
-devNote.md
+
 
 # =========================
 # 密資料與後端原始碼 (已移至 Private Repo)
