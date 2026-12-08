@@ -45,6 +45,5 @@ class FaqSearcher {
 const searchEngine = new FaqSearcher();
 
 // 暴露 API 供 main.js 使用
-export const initKnowledgeBase = () => { /* 邏輯已移至 Wasm 內部，保留空函式維持相容性 */ };
 export const searchRelevantQA = async (q) => await searchEngine.searchRelevantQA(q);
 export const getExactFAQ = async (q) => await searchEngine.getExactFAQ(q);

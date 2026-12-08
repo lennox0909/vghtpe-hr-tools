@@ -66,11 +66,9 @@ title: 北榮人事室AI客服助理
             <div class="flex-1">
                 <div class="flex justify-between mb-2">
                     <label class="text-xs sm:text-sm font-medium text-slate-300">Temperature (隨機性)</label>
-                    <!-- 修改 1：將顯示文字改為 0.1 -->
                     <span id="temp-val" class="text-xs sm:text-sm font-bold text-blue-400">0.1</span>
                 </div>
-                <!-- 修改 2：將 value 改為 0.0 -->
-                <input type="range" id="temp-slider" min="0" max="2" step="0.1" value="0.0" class="w-full h-2 bg-slate-600 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                <input type="range" id="temp-slider" min="0" max="2" step="0.1" value="0.1" class="w-full h-2 bg-slate-600 rounded-lg appearance-none cursor-pointer accent-blue-500">
             </div>
             <div class="flex-1">
                 <div class="flex justify-between mb-2">
@@ -137,10 +135,5 @@ title: 北榮人事室AI客服助理
     </footer>
 </div>
 
-<!-- 1. 必須先宣告 FAQ 資料路徑 -->
-<script>
-    window.FAQ_DATA_URL = "{{ '/web-LLM/data/faq.json' | relative_url }}";
-</script>
-
-<!-- 2. 再引入主程式 -->
+<!-- 引入主程式 -->
 <script type="module" src="{{ '/web-LLM/js/main.js' | relative_url }}"></script>

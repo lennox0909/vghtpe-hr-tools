@@ -1,6 +1,31 @@
 import { holidayData, checkDateStatus, formatDateStr } from './api.js';
 
-let calcCache = JSON.parse(localStorage.getItem('tw_holiday_calc_results') || '{}');
+const CALC_CACHE_KEY = 'tw_holiday_calc_results';
+const MAX_CALC_CACHE_ENTRIES = 30;
+
+const loadCalcCache = () => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(CALC_CACHE_KEY) || '{}');
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+        return {};
+    }
+};
+
+const saveCalcCache = (cache) => {
+    const keys = Object.keys(cache);
+    while (keys.length > MAX_CALC_CACHE_ENTRIES) {
+        const oldestKey = keys.shift();
+        delete cache[oldestKey];
+    }
+    try {
+        localStorage.setItem(CALC_CACHE_KEY, JSON.stringify(cache));
+    } catch (e) {
+        console.warn('無法寫入計算快取:', e);
+    }
+};
+
+let calcCache = loadCalcCache();
 
 export function renderYearlySummary() {
     const grid = document.getElementById('yearly-summary-grid');
@@ -36,7 +61,7 @@ export function performCalculation(startDate, endDate, label) {
             d.setDate(d.getDate() + 1);
         }
         calcCache[key] = res;
-        localStorage.setItem('tw_holiday_calc_results', JSON.stringify(calcCache));
+        saveCalcCache(calcCache);
     }
     document.getElementById('res-period-label').textContent = label;
     const data = calcCache[key];
@@ -44,7 +69,29 @@ export function performCalculation(startDate, endDate, label) {
     document.getElementById('res-work').textContent = data.workDays;
     document.getElementById('res-holiday').textContent = data.holidays;
     
-    document.getElementById('res-details-list').innerHTML = data.details.length ? data.details.map(i => `<li class="flex justify-between items-center bg-white p-2 border-b"><span class="font-mono text-xs">${i.date}</span><span class="px-2 rounded text-[10px] font-semibold ${i.type==='holiday'?'bg-red-100 text-red-700':'bg-blue-100 text-blue-700'}">${i.text}</span></li>`).join('') : '<li class="text-slate-400 text-center py-4 italic text-sm">無特殊國定假日</li>';
+    const detailsList = document.getElementById('res-details-list');
+    detailsList.replaceChildren();
+    if (data.details.length) {
+        const frag = document.createDocumentFragment();
+        data.details.forEach((i) => {
+            const li = document.createElement('li');
+            li.className = 'flex justify-between items-center bg-white p-2 border-b';
+            const dateSpan = document.createElement('span');
+            dateSpan.className = 'font-mono text-xs';
+            dateSpan.textContent = i.date;
+            const textSpan = document.createElement('span');
+            textSpan.className = `px-2 rounded text-[10px] font-semibold ${i.type === 'holiday' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}`;
+            textSpan.textContent = i.text;
+            li.append(dateSpan, textSpan);
+            frag.appendChild(li);
+        });
+        detailsList.appendChild(frag);
+    } else {
+        const emptyLi = document.createElement('li');
+        emptyLi.className = 'text-slate-400 text-center py-4 italic text-sm';
+        emptyLi.textContent = '無特殊國定假日';
+        detailsList.appendChild(emptyLi);
+    }
     document.getElementById('calc-results').classList.remove('hidden');
     if (window.innerWidth < 1024) document.getElementById('calc-results').scrollIntoView({ behavior: 'smooth' });
     return { success: true };

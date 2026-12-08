@@ -1,6 +1,7 @@
 import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
 import katex from 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.mjs';
 import renderMathInElement from 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.mjs';
+import DOMPurify from 'https://cdn.jsdelivr.net/npm/dompurify@3.5.1/+esm';
 import { DOM } from './config.js';
 import { handleSvgDownload, handlePngDownload, buildSvgFromMathElement } from './image-export.js';
 
@@ -39,8 +40,8 @@ export const initWasm = async () => {
 };
 
 function buildMathCardHtml(renderedKatexHtml) {
-    return `<div class="math-block-wrapper group relative my-8 p-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 transition-all hover:shadow-md flex flex-col items-center">
-        <div class="math-content w-full overflow-x-auto py-2 text-center transition-all">${renderedKatexHtml}</div>
+    return `<div class="math-block-wrapper group relative my-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 transition-all hover:shadow-md flex flex-col overflow-hidden">
+        <div class="math-content w-full overflow-x-auto p-6 text-center transition-all">${renderedKatexHtml}</div>
     </div>`;
 }
 
@@ -81,7 +82,7 @@ export async function renderContent() {
     if (window.marked && isWasmReady) {
         const { processedText, mathStoreHtml, inlineCodeStore } = preprocessLatexWithWasm(rawText);
         
-        let html = marked.parse(processedText);
+        let html = DOMPurify.sanitize(marked.parse(processedText));
         
         // 將 Wasm 標記的 Token 還原為渲染後的 HTML
         html = html.replace(/INLINECODE(\d+)END/g, (_, idx) => inlineCodeStore[Number(idx)]);
@@ -102,10 +103,10 @@ export async function renderContent() {
     const renderPromises = Array.from(codeBlocks).map(async (block, index) => {
         const pre = block.parentElement;
         const container = document.createElement('div');
-        container.className = 'mermaid-wrapper group relative my-8 p-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 transition-all hover:shadow-md flex flex-col items-center';
+        container.className = 'mermaid-wrapper group relative my-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 transition-all hover:shadow-md flex flex-col overflow-hidden';
         
         const mDiv = document.createElement('div');
-        mDiv.className = 'mermaid w-full overflow-auto text-center';
+        mDiv.className = 'mermaid w-full overflow-auto p-6 text-center';
         const id = `mermaid-chart-${Date.now()}-${index}`;
         mDiv.id = id;
         
@@ -133,7 +134,10 @@ export async function renderContent() {
                 strict: false
             });
         } catch (err) {
-            mDiv.innerHTML = `<div class="p-4 bg-red-50 dark:bg-red-900/30 text-red-600 rounded-lg text-xs font-mono text-left">${err.message}</div>`;
+            const errBox = document.createElement('div');
+            errBox.className = 'p-4 bg-red-50 dark:bg-red-900/30 text-red-600 rounded-lg text-xs font-mono text-left';
+            errBox.textContent = err?.message || '圖表渲染失敗';
+            mDiv.replaceChildren(errBox);
         }
         
         container.appendChild(mDiv);
@@ -148,19 +152,52 @@ export async function renderContent() {
 }
 
 function attachToolbar(container, svg, index) {
+    const vbWidth = svg.viewBox?.baseVal?.width;
+    const attrWidth = parseFloat(svg.getAttribute('width') || '0');
+    const naturalWidth = (vbWidth && vbWidth > 0) ? vbWidth : (attrWidth > 0 ? attrWidth : svg.getBoundingClientRect().width || 600);
+
     let currentZoom = 100;
-    svg.style.width = '100%';
-    svg.style.minWidth = '100%';
-    svg.style.height = 'auto';
-    svg.style.transition = 'width 0.2s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.2s';
+    let isFitMode = false;
+
+    const applySize = () => {
+        if (isFitMode) {
+            svg.style.width = '100%';
+            svg.style.minWidth = '0';
+        } else {
+            const targetWidth = Math.round(naturalWidth * (currentZoom / 100));
+            svg.style.width = `${targetWidth}px`;
+            svg.style.minWidth = `${targetWidth}px`;
+        }
+        svg.style.height = 'auto';
+        svg.style.transition = 'width 0.2s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.2s';
+    };
+
+    applySize();
 
     const toolbar = createToolbarButtons(
-        () => { currentZoom += 20; svg.style.width = `${currentZoom}%`; svg.style.minWidth = `${currentZoom}%`; },
-        () => { currentZoom = Math.max(20, currentZoom - 20); svg.style.width = `${currentZoom}%`; svg.style.minWidth = `${currentZoom}%`; },
+        () => {
+            isFitMode = false;
+            currentZoom = Math.min(300, currentZoom + 20);
+            applySize();
+        },
+        () => {
+            isFitMode = false;
+            currentZoom = Math.max(20, currentZoom - 20);
+            applySize();
+        },
         () => handleSvgDownload(svg, index, 'vghtpe-chart'),
-        () => handlePngDownload(svg, index, 'vghtpe-chart')
+        () => handlePngDownload(svg, index, 'vghtpe-chart'),
+        {
+            label: 'Mermaid 圖表',
+            onFitToggle: () => {
+                isFitMode = !isFitMode;
+                if (!isFitMode) currentZoom = 100;
+                applySize();
+                return isFitMode;
+            }
+        }
     );
-    container.appendChild(toolbar);
+    container.insertBefore(toolbar, container.firstChild);
 }
 
 function attachMathToolbar(container, mathContent, index) {
@@ -172,29 +209,53 @@ function attachMathToolbar(container, mathContent, index) {
         () => { currentZoom = Math.min(300, currentZoom + 20); mathContent.style.fontSize = `${currentZoom}%`; },
         () => { currentZoom = Math.max(40, currentZoom - 20); mathContent.style.fontSize = `${currentZoom}%`; },
         () => { const mathSvg = buildSvgFromMathElement(mathContent); handleSvgDownload(mathSvg, index, 'vghtpe-formula'); },
-        () => { const mathSvg = buildSvgFromMathElement(mathContent); handlePngDownload(mathSvg, index, 'vghtpe-formula'); }
+        () => { const mathSvg = buildSvgFromMathElement(mathContent); handlePngDownload(mathSvg, index, 'vghtpe-formula'); },
+        { label: 'LaTeX 公式' }
     );
-    container.appendChild(toolbar);
+    container.insertBefore(toolbar, container.firstChild);
 }
 
-function createToolbarButtons(onZoomIn, onZoomOut, onDownloadSvg, onDownloadPng) {
-    const toolbar = document.createElement('div');
-    toolbar.className = 'toolbar absolute top-3 right-3 flex gap-1 bg-white/90 dark:bg-slate-900/90 backdrop-blur shadow-sm border border-slate-200 dark:border-slate-700 rounded-lg p-1 z-20';
-    
-    const btnBase = 'p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition-colors text-slate-500 flex items-center gap-1';
+function createToolbarButtons(onZoomIn, onZoomOut, onDownloadSvg, onDownloadPng, options = {}) {
+    const header = document.createElement('div');
+    header.className = 'toolbar flex items-center justify-between gap-2 px-4 py-2 bg-slate-50/90 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700';
 
-    const bIn = document.createElement('button'); bIn.className = btnBase; bIn.onclick = onZoomIn;
+    const title = document.createElement('span');
+    title.className = 'text-[11px] font-semibold tracking-wider text-slate-400 dark:text-slate-500 uppercase select-none';
+    title.textContent = options.label || '預覽';
+
+    const actions = document.createElement('div');
+    actions.className = 'flex items-center gap-1';
+
+    const btnBase = 'p-1.5 hover:bg-slate-200/70 dark:hover:bg-slate-700 rounded transition-colors text-slate-500 dark:text-slate-400 flex items-center gap-1';
+
+    if (typeof options.onFitToggle === 'function') {
+        const bFit = document.createElement('button');
+        bFit.className = btnBase;
+        bFit.title = '切換適應寬度 / 100% 原始尺寸';
+        bFit.innerHTML = '<span class="text-[10px] font-bold">適應</span>';
+        bFit.onclick = () => {
+            const fitActive = options.onFitToggle();
+            bFit.classList.toggle('bg-indigo-100', fitActive);
+            bFit.classList.toggle('text-indigo-700', fitActive);
+            bFit.classList.toggle('dark:bg-indigo-900/50', fitActive);
+            bFit.classList.toggle('dark:text-indigo-300', fitActive);
+        };
+        actions.appendChild(bFit);
+    }
+
+    const bIn = document.createElement('button'); bIn.className = btnBase; bIn.title = '放大'; bIn.onclick = onZoomIn;
     bIn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>';
 
-    const bOut = document.createElement('button'); bOut.className = btnBase; bOut.onclick = onZoomOut;
+    const bOut = document.createElement('button'); bOut.className = btnBase; bOut.title = '縮小'; bOut.onclick = onZoomOut;
     bOut.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>';
 
-    const bDlSvg = document.createElement('button'); bDlSvg.className = btnBase; bDlSvg.onclick = onDownloadSvg;
+    const bDlSvg = document.createElement('button'); bDlSvg.className = btnBase; bDlSvg.title = '下載 SVG'; bDlSvg.onclick = onDownloadSvg;
     bDlSvg.innerHTML = '<span class="text-[10px] font-bold">SVG</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
 
-    const bDlPng = document.createElement('button'); bDlPng.className = btnBase; bDlPng.onclick = onDownloadPng;
+    const bDlPng = document.createElement('button'); bDlPng.className = btnBase; bDlPng.title = '下載 PNG'; bDlPng.onclick = onDownloadPng;
     bDlPng.innerHTML = '<span class="text-[10px] font-bold">PNG</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
 
-    toolbar.append(bIn, bOut, bDlSvg, bDlPng);
-    return toolbar;
+    actions.append(bIn, bOut, bDlSvg, bDlPng);
+    header.append(title, actions);
+    return header;
 }

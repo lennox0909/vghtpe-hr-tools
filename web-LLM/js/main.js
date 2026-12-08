@@ -1,7 +1,7 @@
 import { DOM, SYSTEM_PROMPT } from './config.js';
 import { updateUIState, showError, clearMessagesDOM, appendMessageToDOM, scrollToBottom } from './ui.js';
 import { initEngine } from './engine.js';
-import { initKnowledgeBase, searchRelevantQA, getExactFAQ } from './search.js';
+import { searchRelevantQA, getExactFAQ } from './search.js';
 
 let engine = null;
 let status = 'idle'; 
@@ -11,11 +11,6 @@ let wasInterrupted = false;
 const CACHE_KEY = 'vghtpe_hr_chat_history';
 const ASKED_CACHE_KEY = 'vghtpe_hr_asked_questions'; 
 let askedQuestions = new Set(); 
-
-document.addEventListener('DOMContentLoaded', () => {
-    // FAQ JSON 讀取與版本控制已移至 Wasm，此處僅初始化 Worker
-    initKnowledgeBase();
-});
 
 function translateProgress(text) {
     if (!text) return "";
@@ -318,6 +313,12 @@ DOM.chatInput.addEventListener('input', function() {
 let enterCount = 0;
 DOM.chatInput.addEventListener('keydown', (e) => {
     if (status !== 'ready') return;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        enterCount = 0;
+        sendMessage();
+        return;
+    }
     if (e.key === 'Enter') {
         if (++enterCount === 4) { e.preventDefault(); enterCount = 0; sendMessage(); }
     } else enterCount = 0;

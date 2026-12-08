@@ -129,10 +129,14 @@ async function initEditor() {
     const urlParams = new URLSearchParams(window.location.search);
     const externalUrl = urlParams.get('url') || urlParams.get('source');
 
-    // 優先 1：載入網址帶入的外部檔案 (例如 GitHub Raw 連結)
+    // 優先 1：載入網址帶入的外部檔案 (僅允許 http/https 協定)
     if (externalUrl) {
         try {
-            const response = await fetch(externalUrl);
+            const parsedUrl = new URL(externalUrl, window.location.href);
+            if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+                throw new Error(`不支援的 URL 協定: ${parsedUrl.protocol}`);
+            }
+            const response = await fetch(parsedUrl.href);
             if (response.ok) {
                 const text = await response.text();
                 cmEditor.setValue(text); 

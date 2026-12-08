@@ -10,6 +10,15 @@ module.exports = {
     "!./node_modules/**",
     "!./_site/**"
   ],
+  safelist: [
+    {
+      pattern: /^bg-(orange|blue|indigo)-(50|600)$/,
+      variants: ['group-hover'],
+    },
+    {
+      pattern: /^text-(orange|blue|indigo)-600$/,
+    },
+  ],
   theme: {
     extend: {
       colors: {

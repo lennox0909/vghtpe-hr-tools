@@ -28,5 +28,12 @@
     {% include modal.html %}
 
     <script src="{{ '/assets/js/app.js' | relative_url }}"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register("{{ '/sw.js' | relative_url }}").catch(() => {});
+            });
+        }
+    </script>
 </body>
 </html>

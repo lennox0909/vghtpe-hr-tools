@@ -9,11 +9,12 @@ export async function fetchHolidayData(updateStatusCallback) {
     const cachedTime = localStorage.getItem(CACHE_KEY_TIME);
     const cachedData = localStorage.getItem(CACHE_KEY_DATA);
 
-    if (cachedTime && cachedData && (now - parseInt(cachedTime) < CACHE_DURATION_MS)) {
+    if (cachedTime && cachedData && (now - parseInt(cachedTime, 10) < CACHE_DURATION_MS)) {
         try {
             const parsed = JSON.parse(cachedData);
-            // 確保快取內已經包含 2027 年資料，若無則強制重新下載
-            if (parsed['2027-01-01']) {
+            const currentYearKey = `${new Date().getFullYear()}-01-01`;
+            // 確保快取資料非空且涵蓋當年度資料
+            if (parsed && Object.keys(parsed).length > 0 && parsed[currentYearKey]) {
                 holidayData = parsed;
                 updateStatusCallback(true, true);
                 return;

@@ -48,7 +48,7 @@ export function updateUIState(status, isRecording, wasInterrupted) {
         
         if (status === 'idle') DOM.chatInput.placeholder = "請先載入模型...";
         else if (status === 'loading') DOM.chatInput.placeholder = "模型載入中...";
-        else DOM.chatInput.placeholder = "輸入訊息... (連按四下 Enter 送出)";
+        else DOM.chatInput.placeholder = "輸入訊息... (Ctrl+Enter 或連按四下 Enter 送出)";
     }
 }
 

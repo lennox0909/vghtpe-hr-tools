@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     const iframe = document.getElementById('gas-iframe');
     const spinner = document.getElementById('loading-spinner');
+    if (!iframe) return;
 
     // 監聽 iframe 載入完成事件
     iframe.addEventListener('load', () => {

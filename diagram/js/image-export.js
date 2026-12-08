@@ -21,6 +21,23 @@ function arrayBufferToBase64(buffer) {
     return btoa(binary);
 }
 
+async function loadRawKatexCss() {
+    try {
+        const res = await fetch(KATEX_CSS_URL, { mode: 'cors', cache: 'no-store' });
+        if (res.ok) return await res.text();
+    } catch (e) {}
+
+    // 備援：從頁面上已載入且啟用 CORS 的 document.styleSheets 直接讀取 KaTeX CSS 規則
+    for (const sheet of Array.from(document.styleSheets)) {
+        if (sheet.href && sheet.href.includes('katex') && sheet.href.endsWith('.css')) {
+            try {
+                return Array.from(sheet.cssRules).map((r) => r.cssText).join('\n');
+            } catch (e) {}
+        }
+    }
+    throw new Error('無法載入 KaTeX CSS');
+}
+
 /**
  * 下載 katex.min.css 並將裡面的所有 woff2 字型轉成 Base64 內嵌
  */
@@ -29,9 +46,7 @@ async function getKatexCssWithEmbeddedFonts() {
 
     cachedKatexCssPromise = (async () => {
         try {
-            const res = await fetch(KATEX_CSS_URL);
-            if (!res.ok) throw new Error('無法載入 KaTeX CSS');
-            let cssText = await res.text();
+            let cssText = await loadRawKatexCss();
 
             // 收集所有 fonts/*.woff2 路徑
             const fontPaths = new Set();
@@ -46,7 +61,7 @@ async function getKatexCssWithEmbeddedFonts() {
             await Promise.all(
                 Array.from(fontPaths).map(async (relPath) => {
                     try {
-                        const fontRes = await fetch(KATEX_FONT_BASE + relPath);
+                        const fontRes = await fetch(KATEX_FONT_BASE + relPath, { mode: 'cors' });
                         if (fontRes.ok) {
                             const buf = await fontRes.arrayBuffer();
                             fontDataMap[relPath] = `data:font/woff2;base64,${arrayBufferToBase64(buf)}`;
@@ -67,6 +82,7 @@ async function getKatexCssWithEmbeddedFonts() {
             return cssText;
         } catch (err) {
             console.warn('載入 KaTeX CSS 失敗:', err);
+            cachedKatexCssPromise = null;
             return '';
         }
     })();
@@ -77,11 +93,28 @@ async function getKatexCssWithEmbeddedFonts() {
 /**
  * 將獨立 LaTeX / KaTeX 區塊公式封裝為標準 SVG 元素
  */
+/**
+ * 計算 KaTeX 公式實際內容範圍 (聯集 .base / .tag)，避免 block 層級的 .katex-html 吃掉整個容器寬度
+ */
+function measureMathContent(katexNode) {
+    const parts = katexNode.querySelectorAll(':scope > .base, :scope > .tag');
+    if (!parts.length) return katexNode.getBoundingClientRect();
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    parts.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        left = Math.min(left, r.left);
+        top = Math.min(top, r.top);
+        right = Math.max(right, r.right);
+        bottom = Math.max(bottom, r.bottom);
+    });
+    return { width: right - left, height: bottom - top };
+}
+
 export function buildSvgFromMathElement(mathEl) {
     const katexNode = mathEl.querySelector('.katex-html') || mathEl.querySelector('.katex') || mathEl;
     const displayNode = mathEl.querySelector('.katex-display') || mathEl.querySelector('.katex') || mathEl;
 
-    const rect = katexNode.getBoundingClientRect();
+    const rect = measureMathContent(katexNode);
     const paddingX = 40;
     const paddingY = 28;
     const width = Math.ceil((rect.width || 360) + paddingX * 2);
@@ -131,9 +164,35 @@ export function buildSvgFromMathElement(mathEl) {
 /**
  * 為匯出的 SVG 注入 Tailwind 邊框重置、字型與完整 KaTeX 樣式
  */
-async function prepareSvgForExport(sourceSvg) {
+/**
+ * 取得 SVG 的自然尺寸 (優先使用 viewBox，不受預覽區縮放 / 適應模式影響)
+ */
+function getSvgNaturalBox(svg) {
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    if (vb && vb.width > 0 && vb.height > 0) {
+        return { x: vb.x, y: vb.y, width: vb.width, height: vb.height, hasViewBox: true };
+    }
+    const w = parseFloat(svg.getAttribute('width') || '0');
+    const h = parseFloat(svg.getAttribute('height') || '0');
+    const rect = svg.getBoundingClientRect();
+    return { x: 0, y: 0, width: w || rect.width || 400, height: h || rect.height || 120, hasViewBox: false };
+}
+
+export async function prepareSvgForExport(sourceSvg) {
     const clonedSvg = sourceSvg.cloneNode(true);
     clonedSvg.setAttribute('xmlns', SVG_NS);
+
+    // 移除預覽區為了縮放而寫入的 inline 尺寸，否則會覆蓋 width/height 屬性導致匯出後比例跑掉
+    ['width', 'min-width', 'max-width', 'height', 'transition'].forEach((prop) => clonedSvg.style.removeProperty(prop));
+    if (!clonedSvg.getAttribute('style')?.trim()) clonedSvg.removeAttribute('style');
+
+    const box = getSvgNaturalBox(sourceSvg);
+    if (!clonedSvg.getAttribute('width') || clonedSvg.getAttribute('width').includes('%')) {
+        clonedSvg.setAttribute('width', String(Math.ceil(box.width)));
+    }
+    if (!clonedSvg.getAttribute('height') || clonedSvg.getAttribute('height').includes('%')) {
+        clonedSvg.setAttribute('height', String(Math.ceil(box.height)));
+    }
 
     clonedSvg.querySelectorAll('.katex-mathml').forEach((el) => el.remove());
 
@@ -147,6 +206,8 @@ async function prepareSvgForExport(sourceSvg) {
 
     // 關鍵修復：加上與 Tailwind Preflight 相同的 border-width: 0 重置！
     // 防止 KaTeX 內部的 .pstrut / .vlist / .mtable 定位元素因為瀏覽器預設 border-width: medium (3px) 而長出粗黑框！
+    // 重現預覽頁 (Tailwind Preflight + mermaid-fixes.css) 對 foreignObject 內容的影響，
+    // 讓匯出後的獨立 SVG / PNG 排版與 Mermaid 當初量測的尺寸一致
     const resetCss = `
         foreignObject *, foreignObject *::before, foreignObject *::after {
             box-sizing: border-box;
@@ -154,9 +215,11 @@ async function prepareSvgForExport(sourceSvg) {
             border-style: solid;
             border-color: currentColor;
         }
-        svg text, .nodeLabel, .edgeLabel, .cluster-label {
-            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
-        }
+        foreignObject p { margin: 0; }
+        foreignObject { overflow: visible; }
+        rect:not([class]):not([id]):not([fill]):not([style]):not(.cluster rect):not(.clusters rect) { display: none; }
+        .edgeLabel span:empty, .edgeLabel p:empty { display: none; }
+        g.cluster .cluster-label foreignObject > div { white-space: nowrap; overflow: visible; max-width: none; }
         .katex-display { margin: 0 !important; }
         .katex-mathml { display: none !important; }
     `;
@@ -225,25 +288,18 @@ export async function handleSvgDownload(svg, index, prefix = 'vghtpe-chart') {
 }
 
 export async function handlePngDownload(svg, index, prefix = 'vghtpe-chart') {
-    const rect = svg.getBoundingClientRect();
-    const vbWidth = (svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width) ? svg.viewBox.baseVal.width : parseFloat(svg.getAttribute('width') || '0');
-    const vbHeight = (svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.height) ? svg.viewBox.baseVal.height : parseFloat(svg.getAttribute('height') || '0');
-
-    const baseWidth = rect.width > 0 ? rect.width : (vbWidth || 400);
-    const baseHeight = rect.height > 0 ? rect.height : (vbHeight || 120);
+    // 一律以 SVG 自然尺寸 (viewBox) 為基準，不受預覽區「適應」或縮放影響
+    const box = getSvgNaturalBox(svg);
 
     const isOffscreenMathSvg = !svg.isConnected;
     const padding = isOffscreenMathSvg ? 0 : 20;
-    const width = Math.ceil(baseWidth + padding * 2);
-    const height = Math.ceil(baseHeight + padding * 2);
+    const width = Math.ceil(box.width + padding * 2);
+    const height = Math.ceil(box.height + padding * 2);
 
     const workSvg = svg.cloneNode(true);
     workSvg.setAttribute('width', String(width));
     workSvg.setAttribute('height', String(height));
-
-    if (!isOffscreenMathSvg && workSvg.viewBox && workSvg.viewBox.baseVal && workSvg.viewBox.baseVal.width > 0) {
-        workSvg.setAttribute('viewBox', `${workSvg.viewBox.baseVal.x - padding} ${workSvg.viewBox.baseVal.y - padding} ${workSvg.viewBox.baseVal.width + padding * 2} ${workSvg.viewBox.baseVal.height + padding * 2}`);
-    }
+    workSvg.setAttribute('viewBox', `${box.x - padding} ${box.y - padding} ${box.width + padding * 2} ${box.height + padding * 2}`);
 
     const svgData = await prepareSvgForExport(workSvg);
     const svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgData);
