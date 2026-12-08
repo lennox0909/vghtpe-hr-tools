@@ -45,7 +45,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y graphviz
           mkdir -p assets/images
-          npm run build:graph | dot -Tsvg > assets/images/architecture.svg
+          node scripts/generate-graph.mjs | dot -Tsvg > assets/images/architecture.svg
       - name: Commit architecture graph to repo (manual trigger only)
         if: github.event_name == 'workflow_dispatch'
         run: |
