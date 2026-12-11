@@ -102,10 +102,13 @@ hide_footer: true
 
     <!-- 右側：預覽 -->
     <section id="preview-pane" class="w-full md:flex-1 flex flex-col bg-slate-50 dark:bg-slate-900 overflow-hidden shadow-inner">
-        <div class="bg-slate-50 dark:bg-slate-800/50 px-4 py-2 border-b border-slate-200 dark:border-slate-700 flex items-center">
+        <div class="bg-slate-50 dark:bg-slate-800/50 px-4 py-2 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
             <div class="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase tracking-widest">
                 <span class="w-2 h-2 rounded-full bg-emerald-500"></span>即時預覽
             </div>
+            <button id="print-btn" class="text-xs font-medium text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 transition-colors uppercase tracking-wider flex items-center gap-1" title="開啟瀏覽器列印預覽 (Ctrl+P)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>列印
+            </button>
         </div>
         <div class="flex-1 overflow-y-auto p-6 md:p-10 scroll-smooth">
             <div id="preview" class="prose prose-slate dark:prose-invert prose-indigo max-w-none"></div>

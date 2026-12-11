@@ -115,3 +115,91 @@
 strong .katex, b .katex {
     font-weight: 700;
 }
+
+/* 列印預覽樣式：僅保留右側預覽內容，解除捲動高度限制並自動縮放寬圖 */
+@media print {
+    @page {
+        size: auto;
+        margin: 12mm;
+    }
+
+    html, body {
+        height: auto !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+    }
+
+    body > nav,
+    .sticky-subnav,
+    #editor-pane,
+    #resizer,
+    #preview-pane > div:first-child,
+    .mermaid-wrapper .toolbar,
+    .math-block-wrapper .toolbar,
+    #filename-modal,
+    #toast-container,
+    #contact-modal {
+        display: none !important;
+    }
+
+    #main-container,
+    .subpage-workspace,
+    #preview-pane,
+    #preview-pane > div:last-child {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+    }
+
+    #preview {
+        max-width: none !important;
+        color: #0f172a !important;
+    }
+
+    .mermaid-wrapper,
+    .math-block-wrapper {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        box-shadow: none !important;
+        margin: 1rem 0 !important;
+    }
+
+    .dark .mermaid-wrapper,
+    .dark .math-block-wrapper {
+        background-color: #0f172a !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .mermaid,
+    .math-content {
+        overflow: visible !important;
+        padding: 1rem !important;
+    }
+
+    .mermaid svg {
+        max-width: 100% !important;
+        width: auto !important;
+        min-width: 0 !important;
+        height: auto !important;
+    }
+
+    h1, h2, h3, h4 {
+        break-after: avoid;
+        page-break-after: avoid;
+    }
+
+    .prose pre {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        white-space: pre-wrap !important;
+        word-break: break-word !important;
+    }
+}

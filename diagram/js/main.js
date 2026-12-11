@@ -80,6 +80,10 @@ async function init() {
     initFileIO(renderContent);
     renderContent();
 
+    if (DOM.printBtn) {
+        DOM.printBtn.addEventListener('click', () => window.print());
+    }
+
     // 6. 綁定清空按鈕 (相容於更新前與更新後的 ID)
     const clearBtn = DOM.btnClearEditor || DOM.clearBtn;
     if (clearBtn) {

@@ -122,6 +122,7 @@ export async function renderContent() {
                 optimizedSvg = window.goFixMermaidSubgraphs(svg);
             }
             mDiv.innerHTML = optimizedSvg;
+            fixKanbanOverlap(mDiv);
 
             renderMathInElement(mDiv, {
                 delimiters: [
@@ -149,6 +150,67 @@ export async function renderContent() {
     });
 
     await Promise.all(renderPromises);
+}
+
+function fixKanbanOverlap(container) {
+    const svg = container.querySelector('svg[aria-roledescription="kanban"]');
+    if (!svg) return;
+
+    const sections = svg.querySelector('g.sections');
+    const items = svg.querySelector('g.items');
+    if (!sections || !items) return;
+
+    let maxLabelBottom = -Infinity;
+    sections.querySelectorAll('g.cluster-label').forEach((label) => {
+        const match = (label.getAttribute('transform') || '').match(/translate\(\s*[-0-9.eE]+\s*[,\s]\s*([-0-9.eE]+)\s*\)/);
+        const fo = label.querySelector('foreignObject');
+        if (match && fo) {
+            const ty = parseFloat(match[1]);
+            const fh = parseFloat(fo.getAttribute('height') || '24');
+            if (!isNaN(ty) && !isNaN(fh)) {
+                maxLabelBottom = Math.max(maxLabelBottom, ty + fh);
+            }
+        }
+    });
+
+    let minCardTop = Infinity;
+    items.querySelectorAll('g.node').forEach((node) => {
+        const match = (node.getAttribute('transform') || '').match(/translate\(\s*[-0-9.eE]+\s*[,\s]\s*([-0-9.eE]+)\s*\)/);
+        const rect = node.querySelector('rect');
+        if (match && rect) {
+            const ny = parseFloat(match[1]);
+            const ry = parseFloat(rect.getAttribute('y') || '0');
+            if (!isNaN(ny) && !isNaN(ry)) {
+                minCardTop = Math.min(minCardTop, ny + ry);
+            }
+        }
+    });
+
+    const desiredGap = 12;
+    if (!isFinite(maxLabelBottom) || !isFinite(minCardTop)) return;
+    const shiftY = Math.ceil(desiredGap - (minCardTop - maxLabelBottom));
+    if (shiftY <= 0) return;
+
+    const prevTransform = items.getAttribute('transform') || '';
+    items.setAttribute('transform', prevTransform ? `translate(0, ${shiftY}) ${prevTransform}` : `translate(0, ${shiftY})`);
+
+    sections.querySelectorAll('g.cluster > rect').forEach((rect) => {
+        const h = parseFloat(rect.getAttribute('height') || '0');
+        if (h > 0) rect.setAttribute('height', String(h + shiftY));
+    });
+
+    const vb = svg.getAttribute('viewBox');
+    if (vb) {
+        const parts = vb.trim().split(/[\s,]+/).map(Number);
+        if (parts.length === 4 && parts.every((n) => !isNaN(n))) {
+            parts[3] += shiftY;
+            svg.setAttribute('viewBox', parts.join(' '));
+        }
+    }
+    const attrH = parseFloat(svg.getAttribute('height') || '0');
+    if (attrH > 0 && !String(svg.getAttribute('height')).includes('%')) {
+        svg.setAttribute('height', String(attrH + shiftY));
+    }
 }
 
 function attachToolbar(container, svg, index) {

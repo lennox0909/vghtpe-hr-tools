@@ -16,6 +16,7 @@ export const DOM = {
     importInput: document.getElementById('import-input'),
     exportMdBtn: document.getElementById('export-md-btn'),
     exportTxtBtn: document.getElementById('export-txt-btn'),
+    printBtn: document.getElementById('print-btn'),
     toastContainer: document.getElementById('toast-container'),
     modal: {
         container: document.getElementById('filename-modal'),
