@@ -1,0 +1,21 @@
+---
+layout: default
+title: GAS 資料庫系統
+hide_footer: true
+---
+
+<!-- 採用 Tailwind 組合樣式 (CARP)，動態計算可用高度 (扣除 Navbar) -->
+<div class="w-full flex flex-col items-center justify-center relative bg-slate-50" style="height: calc(100vh - 70px);">
+
+
+
+    <!-- 內嵌 Google Apps Script 應用程式 (放置於上層 z-10) -->
+    <iframe
+        src="https://script.google.com/macros/s/AKfycbx--5DyJxRqXN_nNRAwqtIjvyGJRwGjyR8vv7ngf6NWDnHiHUpKOZk_m-JiwdApBZTIYw/exec?embed=1"
+        width="100%" height="100%" frameborder="0" style="border: 1px solid #e2e8f0; border-radius: 10px;"
+        allow="clipboard-write">
+    </iframe>
+</div>
+
+<!-- 引入單一職責的 JS 控制腳本 -->
+<script type="module" src="{{ '/assets/js/shared/gas-iframe.js' | relative_url }}"></script>
