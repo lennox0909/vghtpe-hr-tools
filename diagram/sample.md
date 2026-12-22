@@ -273,5 +273,25 @@ kanban
     [Fix bugs]
 ```
 
+## 21. ZenUML 書館借書流程（官方完整範例，Mermaid v13 內建）
+> 說明：本編輯器以 ```mermaid``` 圍欄識別圖表（`renderer.js` 只掃描 `code.language-mermaid`），因此 ZenUML 內容須放在 `mermaid` 圍欄內、並以 `zenuml` 關鍵詞開頭，Mermaid v13 即可自動偵測並渲染。下方為 ZenUML 官方「書館借書」範例，展示同步訊息巢狀、`if / try / catch / finally`、`new` 建立物件與 `return`。
+```mermaid
+zenuml
+BookLibService.Borrow(id) {
+  User = Session.GetUser()
+  if(User.isActive) {
+    try {
+      BookRepository.Update(id, onLoan, User)
+      receipt = new Receipt(id, dueDate)
+    } catch (BookNotFoundException) {
+      ErrorService.onException(BookNotFoundException)
+    } finally {
+      Connection.close()
+    }
+  }
+  return receipt
+}
+```
+
 ---
 *提示：您可以試著修改左側的程式碼，右側會即時更新喔！*
