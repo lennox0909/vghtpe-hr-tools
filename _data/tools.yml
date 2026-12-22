@@ -54,6 +54,13 @@
   color_theme: indigo
   description: 【需連線使用、 需指定 Google Drive 權限】
 
+- title: 加班餘數計算機v2
+  url: ./overtime-pay2/
+  icon: fa-business-time
+  color_theme: indigo
+  badge: "自動將xlsx轉成sheet"
+  description: RBAC加強版
+
 - title: 人事資料視覺化
   url: ./hrbi/
   icon: fa-chart-simple
