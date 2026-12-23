@@ -4,6 +4,7 @@ import renderMathInElement from 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist
 import DOMPurify from 'https://cdn.jsdelivr.net/npm/dompurify@3.5.1/+esm';
 import { DOM } from './config.js';
 import { handleSvgDownload, handlePngDownload, buildSvgFromMathElement } from './image-export.js';
+import { invalidateScrollSyncCache } from './scroll-sync.js';
 
 let isWasmReady = false;
 let isPreviewLinkHandlerBound = false;
@@ -156,23 +157,58 @@ function preprocessLatexWithWasm(markdown) {
     return {
         processedText: parsed.processedText,
         mathStoreHtml: mathStoreHtml,
+        mathExtraLines: parsed.mathStore.map((item) => (item.raw.match(/\n/g) || []).length),
         inlineCodeStore: parsed.inlineCodeStore
     };
+}
+
+function parseMarkdownWithSourceLines(processedText, mathExtraLines = []) {
+    const tokens = marked.lexer(processedText);
+    let currentLine = 1;
+    const htmlParts = [];
+
+    for (const token of tokens) {
+        const raw = token.raw || '';
+        const startLine = currentLine;
+
+        if (token.type !== 'space' && token.type !== 'def') {
+            const subTokens = [token];
+            subTokens.links = tokens.links;
+            let blockHtml = marked.parser(subTokens);
+            blockHtml = blockHtml.replace(
+                /^(\s*<[a-zA-Z][\w-]*)([\s>])/,
+                `$1 data-source-line="${startLine}"$2`
+            );
+            htmlParts.push(blockHtml);
+        }
+
+        let lineDelta = (raw.match(/\n/g) || []).length;
+        if (mathExtraLines.length > 0) {
+            const matches = raw.matchAll(/MATHTOKEN(\d+)END/g);
+            for (const m of matches) {
+                lineDelta += mathExtraLines[Number(m[1])] || 0;
+            }
+        }
+        currentLine += lineDelta;
+    }
+
+    return htmlParts.join('\n');
 }
 
 export async function renderContent() {
     const rawText = DOM.editor.value || '';
     
     if (window.marked && isWasmReady) {
-        const { processedText, mathStoreHtml, inlineCodeStore } = preprocessLatexWithWasm(rawText);
+        const { processedText, mathStoreHtml, mathExtraLines, inlineCodeStore } = preprocessLatexWithWasm(rawText);
         
-        let html = DOMPurify.sanitize(marked.parse(processedText));
+        let html = DOMPurify.sanitize(parseMarkdownWithSourceLines(processedText, mathExtraLines));
         
         // 將 Wasm 標記的 Token 還原為渲染後的 HTML
         html = html.replace(/INLINECODE(\d+)END/g, (_, idx) => inlineCodeStore[Number(idx)]);
         html = html.replace(/MATHTOKEN(\d+)END/g, (_, idx) => mathStoreHtml[Number(idx)]);
         DOM.preview.innerHTML = html;
         enhancePreviewLinksAndAnchors();
+        invalidateScrollSyncCache();
 
         const mathWrappers = DOM.preview.querySelectorAll('.math-block-wrapper');
         mathWrappers.forEach((wrapper, idx) => {
@@ -189,6 +225,9 @@ export async function renderContent() {
         const pre = block.parentElement;
         const container = document.createElement('div');
         container.className = 'mermaid-wrapper group relative my-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 transition-all hover:shadow-md flex flex-col overflow-hidden';
+        if (pre?.dataset?.sourceLine) {
+            container.dataset.sourceLine = pre.dataset.sourceLine;
+        }
         
         const mDiv = document.createElement('div');
         mDiv.className = 'mermaid w-full overflow-auto p-6 text-center';
@@ -234,6 +273,7 @@ export async function renderContent() {
     });
 
     await Promise.all(renderPromises);
+    invalidateScrollSyncCache();
 }
 
 function attachToolbar(container, svg, index) {

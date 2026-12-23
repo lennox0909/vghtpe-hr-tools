@@ -3,6 +3,7 @@ import { initTheme } from './theme.js';
 import { initLayout } from './layout.js';
 import { initFileIO } from './file-io.js';
 import { renderContent, initWasm } from './renderer.js';
+import { initScrollSync } from './scroll-sync.js';
 
 // 👇 引入 CodeMirror 6 模組 (帶網址)
 import { basicSetup, EditorView } from "https://esm.sh/codemirror";
@@ -78,6 +79,7 @@ async function init() {
 
     // 5. 將依賴 DOM.editor 的模組在此刻初始化
     initFileIO(renderContent);
+    initScrollSync(cmEditor);
     renderContent();
 
     if (DOM.printBtn) {
