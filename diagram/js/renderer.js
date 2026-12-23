@@ -4,8 +4,93 @@ import renderMathInElement from 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist
 import DOMPurify from 'https://cdn.jsdelivr.net/npm/dompurify@3.5.1/+esm';
 import { DOM } from './config.js';
 import { handleSvgDownload, handlePngDownload, buildSvgFromMathElement } from './image-export.js';
+import { invalidateScrollSyncCache } from './scroll-sync.js';
 
 let isWasmReady = false;
+let isPreviewLinkHandlerBound = false;
+
+function slugifyHeading(text) {
+    return text
+        .trim()
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+        .replace(/\s+/g, '-');
+}
+
+function enhancePreviewLinksAndAnchors() {
+    // 1. 為預覽區標題補上相容 GitHub 規則的 id，讓目錄錨點連結可正確對應
+    const usedIds = new Set(
+        Array.from(DOM.preview.querySelectorAll('[id]')).map((el) => el.id)
+    );
+    const slugCounts = new Map();
+
+    DOM.preview.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((heading) => {
+        if (heading.id) return;
+        const baseSlug = slugifyHeading(heading.textContent || '');
+        if (!baseSlug) return;
+
+        let count = slugCounts.get(baseSlug) || 0;
+        let candidate = count === 0 ? baseSlug : `${baseSlug}-${count}`;
+        while (usedIds.has(candidate)) {
+            count += 1;
+            candidate = `${baseSlug}-${count}`;
+        }
+        slugCounts.set(baseSlug, count + 1);
+        usedIds.add(candidate);
+        heading.id = candidate;
+    });
+
+    // 2. 外部超連結改為新分頁開啟，避免跳離編輯器
+    DOM.preview.querySelectorAll('a[href]').forEach((link) => {
+        const href = (link.getAttribute('href') || '').trim();
+        if (/^https?:\/\//i.test(href)) {
+            link.setAttribute('target', '_blank');
+            link.setAttribute('rel', 'noopener noreferrer');
+        }
+    });
+
+    // 3. 委派處理預覽區內部錨點點擊，於預覽捲動容器內平滑捲動
+    if (!isPreviewLinkHandlerBound) {
+        isPreviewLinkHandlerBound = true;
+        DOM.preview.addEventListener('click', (event) => {
+            const link = event.target.closest('a[href^="#"]');
+            if (!link || !DOM.preview.contains(link)) return;
+
+            const rawHash = link.getAttribute('href').slice(1);
+            if (!rawHash) return;
+
+            let targetId = rawHash;
+            try {
+                targetId = decodeURIComponent(rawHash);
+            } catch (_) {
+                // 保留原始字串
+            }
+
+            const scrollContainer = DOM.preview.closest('.overflow-y-auto') || DOM.preview.parentElement;
+            if (!scrollContainer) return;
+
+            event.preventDefault();
+
+            if (targetId === 'top') {
+                scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+                return;
+            }
+
+            const targetEl =
+                DOM.preview.querySelector(`[id="${CSS.escape(targetId)}"]`) ||
+                document.getElementById(targetId);
+            if (!targetEl) return;
+
+            const rect = targetEl.getBoundingClientRect();
+            const refEl = (rect.width === 0 && rect.height === 0 && targetEl.parentElement)
+                ? targetEl.parentElement
+                : targetEl;
+            const containerRect = scrollContainer.getBoundingClientRect();
+            const targetTop = scrollContainer.scrollTop + (refEl.getBoundingClientRect().top - containerRect.top) - 16;
+            scrollContainer.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+        });
+    }
+}
 
 // 初始化 Wasm (具備降級保護機制)
 export const initWasm = async () => {
@@ -72,22 +157,58 @@ function preprocessLatexWithWasm(markdown) {
     return {
         processedText: parsed.processedText,
         mathStoreHtml: mathStoreHtml,
+        mathExtraLines: parsed.mathStore.map((item) => (item.raw.match(/\n/g) || []).length),
         inlineCodeStore: parsed.inlineCodeStore
     };
+}
+
+function parseMarkdownWithSourceLines(processedText, mathExtraLines = []) {
+    const tokens = marked.lexer(processedText);
+    let currentLine = 1;
+    const htmlParts = [];
+
+    for (const token of tokens) {
+        const raw = token.raw || '';
+        const startLine = currentLine;
+
+        if (token.type !== 'space' && token.type !== 'def') {
+            const subTokens = [token];
+            subTokens.links = tokens.links;
+            let blockHtml = marked.parser(subTokens);
+            blockHtml = blockHtml.replace(
+                /^(\s*<[a-zA-Z][\w-]*)([\s>])/,
+                `$1 data-source-line="${startLine}"$2`
+            );
+            htmlParts.push(blockHtml);
+        }
+
+        let lineDelta = (raw.match(/\n/g) || []).length;
+        if (mathExtraLines.length > 0) {
+            const matches = raw.matchAll(/MATHTOKEN(\d+)END/g);
+            for (const m of matches) {
+                lineDelta += mathExtraLines[Number(m[1])] || 0;
+            }
+        }
+        currentLine += lineDelta;
+    }
+
+    return htmlParts.join('\n');
 }
 
 export async function renderContent() {
     const rawText = DOM.editor.value || '';
     
     if (window.marked && isWasmReady) {
-        const { processedText, mathStoreHtml, inlineCodeStore } = preprocessLatexWithWasm(rawText);
+        const { processedText, mathStoreHtml, mathExtraLines, inlineCodeStore } = preprocessLatexWithWasm(rawText);
         
-        let html = DOMPurify.sanitize(marked.parse(processedText));
+        let html = DOMPurify.sanitize(parseMarkdownWithSourceLines(processedText, mathExtraLines));
         
         // 將 Wasm 標記的 Token 還原為渲染後的 HTML
         html = html.replace(/INLINECODE(\d+)END/g, (_, idx) => inlineCodeStore[Number(idx)]);
         html = html.replace(/MATHTOKEN(\d+)END/g, (_, idx) => mathStoreHtml[Number(idx)]);
         DOM.preview.innerHTML = html;
+        enhancePreviewLinksAndAnchors();
+        invalidateScrollSyncCache();
 
         const mathWrappers = DOM.preview.querySelectorAll('.math-block-wrapper');
         mathWrappers.forEach((wrapper, idx) => {
@@ -104,6 +225,9 @@ export async function renderContent() {
         const pre = block.parentElement;
         const container = document.createElement('div');
         container.className = 'mermaid-wrapper group relative my-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 transition-all hover:shadow-md flex flex-col overflow-hidden';
+        if (pre?.dataset?.sourceLine) {
+            container.dataset.sourceLine = pre.dataset.sourceLine;
+        }
         
         const mDiv = document.createElement('div');
         mDiv.className = 'mermaid w-full overflow-auto p-6 text-center';
@@ -149,6 +273,7 @@ export async function renderContent() {
     });
 
     await Promise.all(renderPromises);
+    invalidateScrollSyncCache();
 }
 
 function attachToolbar(container, svg, index) {
