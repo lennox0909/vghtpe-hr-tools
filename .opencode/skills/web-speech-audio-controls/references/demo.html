@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>網頁語音朗讀與翻頁音效控制｜互動說明範例</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #111827;
+      --surface-2: #1a2234;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #6366f1;
+      --primary-2: #9333ea;
+      --accent: #38bdf8;
+      --success: #10b981;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #1e1b4b 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.7;
+      min-height: 100vh;
+      padding-bottom: 110px;
+    }
+
+    /* 頁首 */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(7, 11, 20, 0.82);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+    }
+    .header-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2), var(--accent));
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; }
+    .brand p { font-size: 12px; color: var(--muted); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* 按鈕通用樣式 */
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      color: var(--text);
+      transition: all 0.18s ease;
+    }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--primary), var(--primary-2));
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.35);
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+
+    /* 主內容區 */
+    main {
+      max-width: 1040px;
+      margin: 28px auto;
+      padding: 0 20px;
+      display: grid;
+      gap: 24px;
+    }
+
+    .card {
+      background: rgba(17, 24, 39, 0.85);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(99, 102, 241, 0.2);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.35);
+    }
+    .badge.green {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    /* 朗讀音波指示器 */
+    .speaking-indicator {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.2);
+      color: #c7d2fe;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .speaking-indicator.active { display: inline-flex; }
+    .wave-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+    }
+    .wave-bar {
+      width: 2.5px;
+      height: 100%;
+      background: currentColor;
+      border-radius: 2px;
+      transform-origin: bottom;
+      animation: wavePulse 0.9s ease-in-out infinite;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.32); }
+      50% { transform: scaleY(1); }
+    }
+
+    /* 互動閱讀舞台 */
+    .demo-stage {
+      background: linear-gradient(145deg, #0f172a, #172038);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 24px;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .demo-stage.flipping {
+      opacity: 0.25;
+      transform: scale(0.985);
+    }
+    .page-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: #fff;
+    }
+    .page-content {
+      font-size: 18px;
+      line-height: 2;
+      color: #e2e8f0;
+    }
+    .sentence-span {
+      border-radius: 6px;
+      padding: 2px 4px;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      cursor: pointer;
+    }
+    .sentence-span:hover { background: rgba(255, 255, 255, 0.08); }
+    .sentence-active {
+      background: rgba(99, 102, 241, 0.35) !important;
+      color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.45);
+    }
+    .stage-footer {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* 自訂測試文字區 */
+    .custom-box {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .custom-box input {
+      flex: 1;
+      min-width: 240px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(2, 6, 23, 0.7);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .custom-box input:focus { border-color: var(--primary); }
+
+    /* 兩欄技術解析與調音台 */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .info-list {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+    .info-list li {
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .info-list code {
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.12);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 12.5px;
+    }
+
+    /* 音效調音台 */
+    .slider-row {
+      display: grid;
+      gap: 4px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      color: #cbd5e1;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+    }
+
+    /* 程式碼分頁 */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 6px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+    pre {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    /* 底部固定朗讀控制列（重現原檔設計） */
+    footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: rgba(7, 11, 20, 0.9);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 12px 18px;
+    }
+    .control-bar {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+    }
+    .icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+
+    .checkbox-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .checkbox-pill input { accent-color: var(--primary); width: 15px; height: 15px; }
+
+    .rate-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+    }
+    .rate-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: transparent;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+    .rate-btn.active {
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    select#voice-select {
+      max-width: 210px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid rgba(129, 140, 248, 0.55);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    /* Toast 提示 */
+    #toast {
+      position: fixed;
+      top: 76px;
+      right: 20px;
+      z-index: 60;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 13px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      display: none;
+    }
+    #toast.show { display: block; }
+
+    /* 內建瀏覽器提示橫幅 */
+    .webview-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      font-size: 13px;
+    }
+    .webview-banner.show { display: flex; }
+
+    /* 行動裝置支援度表格 */
+    .table-wrap { overflow-x: auto; margin-bottom: 16px; }
+    .compat-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 560px;
+    }
+    .compat-table th, .compat-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .compat-table th {
+      color: #a5b4fc;
+      background: rgba(99, 102, 241, 0.12);
+      font-weight: 700;
+    }
+    .compat-table td { color: #cbd5e1; }
+    .tag-ok { color: #6ee7b7; font-weight: 600; }
+    .tag-warn { color: #fcd34d; font-weight: 600; }
+    .tag-bad { color: #fda4af; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部工具列：含翻頁音效開關 -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" fill="none" stroke="#fff" stroke-width="2" viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>網頁語音朗讀 × 翻頁音效｜互動說明範例</h1>
+          <p>純瀏覽器原生 Web Speech API + Web Audio API（零外部套件・完全離線可用）</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- 重現原檔的翻頁音效開關 -->
+        <button id="sfx-toggle-btn" type="button" class="btn-ghost" title="切換翻頁音效">
+          <svg id="sfx-on-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="sfx-off-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="display:none">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <span>翻頁音效</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast"></div>
+
+  <main>
+    <!-- App 內建瀏覽器 (LINE / FB / IG) 偵測提醒 -->
+    <div id="webview-banner" class="webview-banner" role="alert">
+      <span>偵測到您正在使用 App 內建瀏覽器（如 LINE / FB / IG），語音朗讀可能會無聲。建議點選右上角改用 <strong>Safari</strong> 或 <strong>Chrome</strong> 開啟。</span>
+      <button type="button" class="btn-ghost" onclick="this.parentElement.classList.remove('show')">知道了</button>
+    </div>
+
+    <!-- 1. 互動朗讀與翻頁體驗區 -->
+    <section class="card">
+      <div class="card-header">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="badge" id="page-badge">範例 1 / 3</span>
+          <span style="font-size:13px; color:var(--muted);">點擊下方「朗讀本頁」或點擊任一句子直接試聽（手機支援左右滑動翻頁）</span>
+        </div>
+        <div id="speaking-indicator" class="speaking-indicator">
+          <span class="wave-bars">
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+          </span>
+          <span>朗讀中</span>
+        </div>
+      </div>
+
+      <div id="demo-stage" class="demo-stage">
+        <h2 id="page-title" class="page-title"></h2>
+        <div id="page-content" class="page-content"></div>
+        <div class="stage-footer">
+          <span id="page-hint">提示：空白鍵播放/暫停・方向鍵或手機左右滑動可翻頁</span>
+          <span id="page-counter">1 / 3</span>
+        </div>
+      </div>
+
+      <!-- 讓使用者貼上自己文字測試 -->
+      <div class="custom-box">
+        <input id="custom-text-input" type="text" placeholder="在此輸入自訂中文或英文句子，按右側按鈕套用到本頁測試朗讀..." />
+        <button id="apply-custom-btn" type="button" class="btn-ghost">套用測試文字</button>
+      </div>
+    </section>
+
+    <!-- 2. 兩大原生 API 原理解析 + Web Audio 調音台 -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <h3 style="font-size:16px;">一、朗讀核心：Web Speech API</h3>
+          <span class="badge green">零套件・原生支援</span>
+        </div>
+        <ul class="info-list">
+          <li><strong>語音載入</strong>：使用 <code>speechSynthesis.getVoices()</code> 與 <code>onvoiceschanged</code> 非同步取得系統語音，並優先預選 <code>zh-TW</code>。</li>
+          <li><strong>逐句切分</strong>：以正則 <code>/[^。！？]+[。！？]?/g</code> 將文字切成多個 <code>&lt;span&gt;</code>，避免中文 <code>onboundary</code> 不穩定與長句卡頓。</li>
+          <li><strong>遞迴播報</strong>：每句建立 <code>SpeechSynthesisUtterance</code>，於 <code>onend</code> 接續下一句；最後一句結束後若勾選自動連播則翻頁。</li>
+          <li><strong>防 GC 技巧</strong>：將目前的 <code>utter</code> 存入外層變數 <code>currentUtterance</code>，防止 Chrome 提前回收導致事件失靈。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 style="font-size:16px;">二、音效核心：Web Audio API 實驗室</h3>
+          <button id="test-sfx-btn" type="button" class="btn-ghost">試聽翻頁音效</button>
+        </div>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+          訊號鏈：<code>白噪音 × 正弦包絡</code> → <code>帶通濾波 (Bandpass)</code> → <code>音量包絡 (Gain)</code> → <code>喇叭</code>。拖動下方滑桿即時感受參數變化：
+        </p>
+
+        <div class="slider-row">
+          <div class="slider-label"><span>起始頻率 (Start Freq)</span><strong id="val-start">900 Hz</strong></div>
+          <input id="sfx-start" type="range" min="300" max="2000" step="50" value="900" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>結束頻率 (End Freq)</span><strong id="val-end">2400 Hz</strong></div>
+          <input id="sfx-end" type="range" min="1000" max="5000" step="100" value="2400" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>音效時長 (Duration)</span><strong id="val-dur">0.18 s</strong></div>
+          <input id="sfx-dur" type="range" min="0.08" max="0.40" step="0.02" value="0.18" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>濾波共振值 (Q)</span><strong id="val-q">1.6</strong></div>
+          <input id="sfx-q" type="range" min="0.5" max="5.0" step="0.1" value="1.6" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 極簡套用程式碼（一鍵複製） -->
+    <section class="card">
+      <div class="card-header">
+        <h3 style="font-size:16px;">三、快速套用到你的網頁（複製即可使用）</h3>
+        <button id="copy-code-btn" type="button" class="btn-ghost">複製目前程式碼</button>
+      </div>
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="tts">1. 語音朗讀 JS（含行動端補強）</button>
+        <button type="button" class="tab-btn" data-tab="sfx">2. 翻頁音效 JS</button>
+        <button type="button" class="tab-btn" data-tab="html">3. HTML + CSS</button>
+      </div>
+      <pre id="code-preview"></pre>
+    </section>
+
+    <!-- 4. 行動裝置支援度與實戰補強 -->
+    <section class="card">
+      <div class="card-header">
+        <h3 style="font-size:16px;">四、行動裝置支援度與實戰補強（iOS / Android）</h3>
+        <span class="badge">本範例已內建 Android 安全暫停＋觸控滑動</span>
+      </div>
+      <div class="table-wrap">
+        <table class="compat-table">
+          <thead>
+            <tr>
+              <th>功能項目</th>
+              <th>iOS (Safari / Chrome)</th>
+              <th>Android (Chrome)</th>
+              <th>App 內建瀏覽器 (LINE / FB / IG)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>基本語音朗讀 (<code>speak</code>)</strong></td>
+              <td><span class="tag-ok">支援</span>（內建台灣中文語音，效果佳）</td>
+              <td><span class="tag-ok">支援</span>（依賴手機 Google TTS 語音包）</td>
+              <td><span class="tag-bad">不穩定</span>（常無聲或抓不到語音清單）</td>
+            </tr>
+            <tr>
+              <td><strong>暫停 / 繼續 (<code>pause</code>/<code>resume</code>)</strong></td>
+              <td><span class="tag-ok">支援</span></td>
+              <td><span class="tag-warn">原生常無效</span>（本範例已改用 <code>cancel()</code> 記句號重播）</td>
+              <td><span class="tag-bad">不穩定</span></td>
+            </tr>
+            <tr>
+              <td><strong>自動翻頁連播</strong></td>
+              <td>螢幕亮著時正常；<strong>鎖屏或切背景會中斷</strong></td>
+              <td>螢幕亮著時正常；切背景容易被系統休眠</td>
+              <td><span class="tag-bad">不穩定</span></td>
+            </tr>
+            <tr>
+              <td><strong>翻頁音效 (Web Audio API)</strong></td>
+              <td><span class="tag-ok">支援</span>（實體<strong>靜音鍵</strong>會跟著靜音）</td>
+              <td><span class="tag-ok">支援</span></td>
+              <td><span class="tag-ok">多數支援</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="info-list">
+        <li><strong>1. Android 安全暫停</strong>：偵測到 Android 時，暫停改呼叫 <code>speechSynthesis.cancel()</code> 並記住目前句號，按「繼續」時再從該句重播。</li>
+        <li><strong>2. 使用者手勢觸發</strong>：iOS 與 Android 禁止載入即發聲，第一次朗讀與翻頁音效必須由點擊或滑動觸發。</li>
+        <li><strong>3. 內建 WebView 偵測</strong>：以 <code>/(Line|FBAN|FBAV|Instagram|MicroMessenger)/i</code> 偵測社群 App 內建瀏覽器並顯示上方提醒橫幅。</li>
+        <li><strong>4. 觸控滑動翻頁</strong>：本範例已在閱讀區綁定 <code>touchstart</code> / <code>touchend</code>，手機左右滑動超過 48px 即可翻頁並觸發翻頁音效。</li>
+      </ul>
+    </section>
+  </main>
+
+  <!-- 底部固定朗讀控制列（完整對照原檔介面） -->
+  <footer>
+    <div class="control-bar">
+      <div class="ctrl-group">
+        <button id="prev-btn" type="button" class="icon-btn" title="上一頁 (←)" aria-label="上一頁">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+
+        <button id="play-pause-btn" type="button" class="btn-primary" style="min-width:136px;">
+          <svg id="play-icon" width="15" height="15" fill="currentColor" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <svg id="pause-icon" width="15" height="15" fill="currentColor" viewBox="0 0 24 24" style="display:none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          <span id="play-btn-label">朗讀本頁</span>
+        </button>
+
+        <button id="stop-btn" type="button" class="icon-btn" title="停止朗讀" aria-label="停止朗讀">
+          <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        </button>
+
+        <button id="next-btn" type="button" class="icon-btn" title="下一頁 (→)" aria-label="下一頁">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+
+      <div class="ctrl-group">
+        <label class="checkbox-pill">
+          <input id="autoplay-checkbox" type="checkbox" checked />
+          <span>自動翻頁連播</span>
+        </label>
+
+        <div class="rate-pill">
+          <button type="button" class="rate-btn" data-rate="0.85">0.85x</button>
+          <button type="button" class="rate-btn active" data-rate="1.0">1.0x</button>
+          <button type="button" class="rate-btn" data-rate="1.2">1.2x</button>
+        </div>
+
+        <select id="voice-select" title="選擇朗讀語音">
+          <option value="">系統預設中文語音</option>
+        </select>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. 範例分頁資料
+    // =========================================================================
+    const demoPages = [
+      {
+        title: '第一頁：零套件的瀏覽器原生語音朗讀',
+        text: '這是一個完全不依賴外部套件的互動朗讀範例。系統使用瀏覽器內建的 Web Speech API，將文章依照標點符號切分為獨立句子。當朗讀進行時，畫面會自動高亮目前正在唸的句子，讀完本頁後還能自動翻頁連播。'
+      },
+      {
+        title: '第二頁：無需外部音檔的翻頁音效合成',
+        text: '剛才翻頁時聽到的沙沙紙張聲，並不是 MP3 音檔！它是由 Web Audio API 即時運算生成的白噪音，再透過帶通濾波器由 900 赫茲掃描至 2400 赫茲所模擬出來的真實翻頁質感。你可以在下方音效實驗室自由調整參數試聽。'
+      },
+      {
+        title: '第三頁：三步驟套用到你自己的網頁',
+        text: '只要在網頁中準備文章容器、加入高亮樣式，並貼上封裝好的朗讀與音效模組，就能讓部落格、線上教材或電子書立即擁有有聲書體驗。你也可以點擊任意句子，直接從該句開始朗讀！'
+      }
+    ];
+
+    // =========================================================================
+    // 2. 狀態變數與 DOM
+    // =========================================================================
+    let currentPage = 0;
+    let isSpeaking = false;
+    let isPaused = false;
+    let currentSentenceIdx = 0;
+    let speechRate = 1.0;
+    let sfxEnabled = true;
+    let voices = [];
+    let currentUtterance = null;
+    let audioCtx = null;
+
+    const demoStage = document.getElementById('demo-stage');
+    const pageBadge = document.getElementById('page-badge');
+    const pageTitle = document.getElementById('page-title');
+    const pageContent = document.getElementById('page-content');
+    const pageCounter = document.getElementById('page-counter');
+    const speakingIndicator = document.getElementById('speaking-indicator');
+
+    const playPauseBtn = document.getElementById('play-pause-btn');
+    const playIcon = document.getElementById('play-icon');
+    const pauseIcon = document.getElementById('pause-icon');
+    const playBtnLabel = document.getElementById('play-btn-label');
+    const stopBtn = document.getElementById('stop-btn');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const autoplayCheckbox = document.getElementById('autoplay-checkbox');
+    const voiceSelect = document.getElementById('voice-select');
+    const sfxToggleBtn = document.getElementById('sfx-toggle-btn');
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    // =========================================================================
+    // 3. Web Audio API 翻頁音效引擎（支援即時參數調整）
+    // =========================================================================
+    function getSfxParams() {
+      return {
+        startFreq: Number(document.getElementById('sfx-start').value),
+        endFreq: Number(document.getElementById('sfx-end').value),
+        duration: Number(document.getElementById('sfx-dur').value),
+        q: Number(document.getElementById('sfx-q').value)
+      };
+    }
+
+    function playPageFlipSound(forcePlay = false) {
+      if (!sfxEnabled && !forcePlay) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const { startFreq, endFreq, duration, q } = getSfxParams();
+        const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+
+        // 產生白噪音並乘以半波正弦包絡，避免頭尾爆音
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+        }
+
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(startFreq, audioCtx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
+        filter.Q.value = q;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.01, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.18, audioCtx.currentTime + Math.min(0.04, duration * 0.3));
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start();
+      } catch (err) {
+        // 忽略瀏覽器自動播放限制
+      }
+    }
+
+    // 滑桿數值顯示連動
+    ['sfx-start', 'sfx-end', 'sfx-dur', 'sfx-q'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        const p = getSfxParams();
+        document.getElementById('val-start').textContent = `${p.startFreq} Hz`;
+        document.getElementById('val-end').textContent = `${p.endFreq} Hz`;
+        document.getElementById('val-dur').textContent = `${p.duration.toFixed(2)} s`;
+        document.getElementById('val-q').textContent = p.q.toFixed(1);
+      });
+    });
+    document.getElementById('test-sfx-btn').addEventListener('click', () => playPageFlipSound(true));
+
+    // =========================================================================
+    // 4. Web Speech API 朗讀引擎
+    // =========================================================================
+    function splitIntoSentences(text) {
+      return text.match(/[^。！？.!?\n]+[。！？.!?]?/g) || [text];
+    }
+
+    function loadVoices() {
+      if (!('speechSynthesis' in window)) return;
+      voices = window.speechSynthesis.getVoices();
+      const zhVoices = voices.filter(v => /zh|cmn|yue|chinese|taiwan|hong kong/i.test(`${v.lang} ${v.name}`));
+      const list = zhVoices.length > 0 ? zhVoices : voices;
+
+      voiceSelect.innerHTML = '<option value="">系統預設中文語音</option>';
+      list.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.name;
+        opt.textContent = `${v.name} (${v.lang})`;
+        voiceSelect.appendChild(opt);
+      });
+
+      const twVoice = zhVoices.find(v => /zh[-_]TW/i.test(v.lang));
+      if (twVoice) voiceSelect.value = twVoice.name;
+    }
+
+    if ('speechSynthesis' in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function updatePlayUI(speaking, paused) {
+      if (speaking && !paused) {
+        playIcon.style.display = 'none';
+        pauseIcon.style.display = 'block';
+        playBtnLabel.textContent = '暫停朗讀';
+        speakingIndicator.classList.add('active');
+      } else if (speaking && paused) {
+        playIcon.style.display = 'block';
+        pauseIcon.style.display = 'none';
+        playBtnLabel.textContent = '繼續朗讀';
+        speakingIndicator.classList.remove('active');
+      } else {
+        playIcon.style.display = 'block';
+        pauseIcon.style.display = 'none';
+        playBtnLabel.textContent = '朗讀本頁';
+        speakingIndicator.classList.remove('active');
+      }
+    }
+
+    function clearHighlights() {
+      document.querySelectorAll('.sentence-span').forEach(el => el.classList.remove('sentence-active'));
+    }
+
+    function speakSentenceQueue(sentences, sIdx) {
+      if (!isSpeaking || sIdx >= sentences.length) {
+        clearHighlights();
+        if (isSpeaking && autoplayCheckbox.checked && currentPage < demoPages.length - 1) {
+          goToPage(currentPage + 1, true);
+        } else {
+          isSpeaking = false;
+          isPaused = false;
+          updatePlayUI(false, false);
+        }
+        return;
+      }
+
+      currentSentenceIdx = sIdx;
+      clearHighlights();
+      const activeSpan = document.querySelector(`.sentence-span[data-sidx="${sIdx}"]`);
+      if (activeSpan) activeSpan.classList.add('sentence-active');
+
+      const utter = new SpeechSynthesisUtterance(sentences[sIdx]);
+      utter.lang = 'zh-TW';
+      utter.rate = speechRate;
+      utter.pitch = 1.0;
+
+      const selectedName = voiceSelect.value;
+      if (selectedName) {
+        const chosen = voices.find(v => v.name === selectedName);
+        if (chosen) utter.voice = chosen;
+      }
+
+      utter.onend = () => {
+        if (isSpeaking && !isPaused) {
+          speakSentenceQueue(sentences, sIdx + 1);
+        }
+      };
+
+      utter.onerror = (e) => {
+        if (e.error !== 'interrupted' && e.error !== 'canceled') {
+          stopNarration(true);
+        }
+      };
+
+      currentUtterance = utter;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function startNarration(fromIdx = 0) {
+      if (!('speechSynthesis' in window)) {
+        showToast('您的瀏覽器不支援 Web Speech API 朗讀功能。');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      isSpeaking = true;
+      isPaused = false;
+      updatePlayUI(true, false);
+      const sentences = splitIntoSentences(demoPages[currentPage].text);
+      speakSentenceQueue(sentences, fromIdx);
+    }
+
+    function stopNarration(resetUI = true) {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      isSpeaking = false;
+      isPaused = false;
+      clearHighlights();
+      if (resetUI) updatePlayUI(false, false);
+    }
+
+    // =========================================================================
+    // 5. 頁面渲染與翻頁控制
+    // =========================================================================
+    function renderPage(index) {
+      const page = demoPages[index];
+      pageBadge.textContent = `範例 ${index + 1} / ${demoPages.length}`;
+      pageTitle.textContent = page.title;
+      pageCounter.textContent = `${index + 1} / ${demoPages.length}`;
+
+      const sentences = splitIntoSentences(page.text);
+      pageContent.innerHTML = sentences
+        .map((s, i) => `<span class="sentence-span" data-sidx="${i}" title="點擊從此句開始朗讀">${s}</span>`)
+        .join('');
+
+      // 允許點擊任意句子直接開始朗讀
+      pageContent.querySelectorAll('.sentence-span').forEach(span => {
+        span.addEventListener('click', () => startNarration(Number(span.dataset.sidx)));
+      });
+
+      prevBtn.disabled = index === 0;
+      nextBtn.disabled = index === demoPages.length - 1;
+    }
+
+    function goToPage(targetIdx, autoSpeak = false) {
+      if (targetIdx < 0 || targetIdx >= demoPages.length || targetIdx === currentPage) return;
+      stopNarration(false);
+      playPageFlipSound();
+      demoStage.classList.add('flipping');
+      setTimeout(() => {
+        currentPage = targetIdx;
+        renderPage(currentPage);
+        demoStage.classList.remove('flipping');
+        if (autoSpeak) startNarration(0);
+      }, 220);
+    }
+
+    // =========================================================================
+    // 6. 事件綁定（含 Android 安全暫停、觸控滑動、內建瀏覽器偵測）
+    // =========================================================================
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    const isInAppBrowser = /(Line|FBAN|FBAV|Instagram|MicroMessenger)/i.test(navigator.userAgent);
+
+    if (isInAppBrowser) {
+      document.getElementById('webview-banner').classList.add('show');
+    }
+
+    playPauseBtn.addEventListener('click', () => {
+      if (!('speechSynthesis' in window)) {
+        showToast('此瀏覽器不支援語音朗讀。');
+        return;
+      }
+      if (!isSpeaking) {
+        startNarration(0);
+      } else if (!isPaused) {
+        // Android Chrome 對 native pause() 支援不穩定，改用 cancel() 並保留句號
+        if (isAndroid) {
+          window.speechSynthesis.cancel();
+        } else {
+          window.speechSynthesis.pause();
+        }
+        isPaused = true;
+        updatePlayUI(true, true);
+      } else {
+        isPaused = false;
+        if (isAndroid) {
+          startNarration(currentSentenceIdx);
+        } else {
+          window.speechSynthesis.resume();
+          updatePlayUI(true, false);
+        }
+      }
+    });
+
+    stopBtn.addEventListener('click', () => stopNarration(true));
+    prevBtn.addEventListener('click', () => goToPage(currentPage - 1));
+    nextBtn.addEventListener('click', () => goToPage(currentPage + 1));
+
+    // 切換語速時直接從目前句子生效
+    document.querySelectorAll('.rate-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        speechRate = parseFloat(btn.dataset.rate);
+        document.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (isSpeaking) startNarration(currentSentenceIdx);
+      });
+    });
+
+    // 切換語音時若正在朗讀則立即套用
+    voiceSelect.addEventListener('change', () => {
+      if (isSpeaking) startNarration(currentSentenceIdx);
+    });
+
+    // 翻頁音效開關
+    sfxToggleBtn.addEventListener('click', () => {
+      sfxEnabled = !sfxEnabled;
+      document.getElementById('sfx-on-icon').style.display = sfxEnabled ? 'block' : 'none';
+      document.getElementById('sfx-off-icon').style.display = sfxEnabled ? 'none' : 'block';
+      showToast(sfxEnabled ? '已開啟翻頁音效' : '已靜音翻頁音效');
+    });
+
+    // 自訂測試文字
+    document.getElementById('apply-custom-btn').addEventListener('click', () => {
+      const val = document.getElementById('custom-text-input').value.trim();
+      if (!val) return showToast('請先輸入要測試的文字');
+      stopNarration(true);
+      demoPages[currentPage].text = val;
+      renderPage(currentPage);
+      showToast('已套用自訂文字，按下「朗讀本頁」即可試聽！');
+    });
+
+    // 鍵盤快捷鍵
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.key === 'ArrowRight') goToPage(currentPage + 1);
+      else if (e.key === 'ArrowLeft') goToPage(currentPage - 1);
+      else if (e.key === ' ') {
+        e.preventDefault();
+        playPauseBtn.click();
+      }
+    });
+
+    // 手機左右觸控滑動翻頁
+    let touchStartX = 0;
+    let touchStartY = 0;
+    demoStage.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+      touchStartY = e.changedTouches[0].screenY;
+    }, { passive: true });
+    demoStage.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].screenX - touchStartX;
+      const dy = e.changedTouches[0].screenY - touchStartY;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) goToPage(currentPage + 1);
+        else goToPage(currentPage - 1);
+      }
+    }, { passive: true });
+
+    window.addEventListener('beforeunload', () => stopNarration(false));
+
+    // =========================================================================
+    // 7. 整合程式碼分頁預覽與複製
+    // =========================================================================
+    const snippets = {
+      tts: `// 1. 偵測行動裝置環境（Android 與社群 App 內建瀏覽器）
+const isAndroid = /Android/i.test(navigator.userAgent);
+const isInAppBrowser = /(Line|FBAN|FBAV|Instagram|MicroMessenger)/i.test(navigator.userAgent);
+if (isInAppBrowser) console.warn('建議改用 Safari 或 Chrome 開啟以獲得完整朗讀體驗');
+
+// 2. 載入語音並預選繁體中文 (zh-TW)
+let voices = [], currentUtterance = null, isSpeaking = false, isPaused = false, currentIdx = 0;
+
+function loadVoices(selectEl) {
+  voices = speechSynthesis.getVoices();
+  const zh = voices.filter(v => /zh|cmn|taiwan/i.test(v.lang + ' ' + v.name));
+  const list = zh.length ? zh : voices;
+  selectEl.innerHTML = '<option value="">系統預設中文語音</option>' +
+    list.map(v => \`<option value="\${v.name}">\${v.name} (\${v.lang})</option>\`).join('');
+  const tw = zh.find(v => /zh[-_]TW/i.test(v.lang));
+  if (tw) selectEl.value = tw.name;
+}
+speechSynthesis.onvoiceschanged = () => loadVoices(voiceSelect);
+
+// 3. 逐句切分＋同步高亮朗讀（含 Android 安全暫停／繼續）
+let currentSentences = [];
+function speakArticle(text, { rate = 1.0, voiceName = '', startIndex = 0, onDone } = {}) {
+  speechSynthesis.cancel();
+  isSpeaking = true; isPaused = false;
+  currentSentences = text.match(/[^。！？.!?\n]+[。！？.!?]?/g) || [text];
+  const next = (i) => {
+    if (!isSpeaking || i >= currentSentences.length) {
+      isSpeaking = false;
+      return onDone?.();
+    }
+    currentIdx = i;
+    const utter = new SpeechSynthesisUtterance(currentSentences[i]);
+    utter.lang = 'zh-TW';
+    utter.rate = rate;
+    const chosen = voices.find(v => v.name === voiceName);
+    if (chosen) utter.voice = chosen;
+    utter.onend = () => isSpeaking && !isPaused && next(i + 1);
+    currentUtterance = utter; // 防止 Chrome GC 回收
+    speechSynthesis.speak(utter);
+  };
+  next(startIndex);
+}
+
+// Android 暫停時改用 cancel() 並記住 currentIdx，繼續時從該句重播
+function togglePause(opts) {
+  if (!isPaused) {
+    isAndroid ? speechSynthesis.cancel() : speechSynthesis.pause();
+    isPaused = true;
+  } else {
+    isPaused = false;
+    isAndroid ? speakArticle(currentSentences.join(''), { ...opts, startIndex: currentIdx })
+              : speechSynthesis.resume();
+  }
+}`,
+      sfx: `// 使用 Web Audio API 即時合成紙張翻頁聲（無需外部 MP3）
+let audioCtx = null;
+
+function playPageFlipSound() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const duration = 0.18;
+  const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+
+  // 白噪音 × 正弦包絡（避免頭尾爆音）
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+  }
+
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+
+  // 帶通濾波器由 900Hz 掃頻至 2400Hz 模擬紙張摩擦聲
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(900, audioCtx.currentTime);
+  filter.frequency.exponentialRampToValueAtTime(2400, audioCtx.currentTime + duration);
+  filter.Q.value = 1.6;
+
+  // 音量包絡 (Attack → Release)
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.01, audioCtx.currentTime);
+  gain.gain.linearRampToValueAtTime(0.18, audioCtx.currentTime + 0.04);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+  noise.start();
+}`,
+      html: `<!-- 精簡 HTML 控制列 -->
+<article id="article-body">這裡放置要朗讀的文章內容。系統會自動逐句高亮！</article>
+<button id="play-btn">▶ 朗讀本頁</button>
+<button id="stop-btn">■ 停止</button>
+<select id="voice-select"></select>
+
+<style>
+  .sentence-span { border-radius: 4px; padding: 2px 3px; transition: background .25s; }
+  .sentence-active { background: rgba(99, 102, 241, 0.3); }
+</style>`
+    };
+
+    let activeTab = 'tts';
+    const codePreview = document.getElementById('code-preview');
+    function renderCodeTab(tab) {
+      activeTab = tab;
+      codePreview.textContent = snippets[tab];
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    }
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => renderCodeTab(btn.dataset.tab));
+    });
+    document.getElementById('copy-code-btn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(snippets[activeTab]);
+        showToast('已複製程式碼到剪貼簿！');
+      } catch {
+        showToast('複製失敗，請手動選取複製。');
+      }
+    });
+
+    // 初始化
+    renderPage(0);
+    renderCodeTab('tts');
+  </script>
+</body>
+</html>
