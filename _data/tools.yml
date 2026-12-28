@@ -40,13 +40,13 @@
   url: ./payment-calc/
   icon: fa-user-clock
   color_theme: indigo
-  description: 115年版本【需連線使用】
+  description: 💡116年版本【需連線使用】
 
 - title: 計劃型契約工作小組人事費用計算機
   url: ./payment-calc-by-plan/
   icon: fa-wand-magic-sparkles
   color_theme: indigo
-  description: 115年版本【需連線使用】
+  description: 💡116年版本【需連線使用】
 
 - title: 加班餘數計算機
   url: ./overtime-pay/
